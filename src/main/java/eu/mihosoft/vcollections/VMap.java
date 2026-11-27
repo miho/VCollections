@@ -38,6 +38,7 @@ import java.util.AbstractSet;
 import java.util.Iterator;
 import java.util.AbstractMap.SimpleImmutableEntry;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.BooleanSupplier;
 import vjavax.observer.Subscription;
@@ -105,6 +106,7 @@ final class VMapImpl<K, V> extends java.util.AbstractMap<K, V> implements VMap<K
     private final Map<K, V> originalMap;
     private VMapChangeSupport<K, V> mapChangeSupport;
     private VMapImpl<K, V> unmodifiableInstance;
+    private boolean forwardedView;
     private String evtInfo = "";
 
     private VMapChangeSupport<K, V> getMapChangeSupport() {
@@ -357,6 +359,7 @@ final class VMapImpl<K, V> extends java.util.AbstractMap<K, V> implements VMap<K
     public VMap<K, V> asUnmodifiable() {
         if (unmodifiableInstance == null) {
             unmodifiableInstance = new VMapImpl<>(java.util.Collections.unmodifiableMap(originalMap));
+            unmodifiableInstance.forwardedView = true;
             syncMaps(this, unmodifiableInstance);
         }
         return unmodifiableInstance;
@@ -389,6 +392,10 @@ final class VMapImpl<K, V> extends java.util.AbstractMap<K, V> implements VMap<K
     @Override
     public Subscription addChangeListener(VMapChangeListener<K, V> l) {
         return getMapChangeSupport().addChangeListener(l);
+    }
+
+    Optional<Subscription> observePreparation(VMapChangeListener<K, V> listener) {
+        return forwardedView ? Optional.empty() : Optional.of(getMapChangeSupport().observePreparation(listener));
     }
 
     @Override

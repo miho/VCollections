@@ -35,6 +35,7 @@
 package eu.mihosoft.vcollections;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map.Entry;
 import vjavax.observer.Subscription;
@@ -50,6 +51,15 @@ import eu.mihosoft.vcollections.VMapChangeEvent;
 public final class VMapChangeSupport<K, V> implements VMapObservable<K, V> {
 
     private final List<VMapChangeListener<K, V>> listeners = new ArrayList<>();
+    private List<VMapChangeListener<K, V>> preparers = Collections.emptyList();
+
+    Subscription observePreparation(VMapChangeListener<K, V> listener) {
+        if (preparers.isEmpty()) preparers = new ArrayList<>();
+        List<VMapChangeListener<K, V>> registrations = preparers;
+        VMapChangeListener<K, V> subscription = listener::onChange;
+        registrations.add(subscription);
+        return () -> registrations.remove(subscription);
+    }
 
     @Override
     public Subscription addChangeListener(VMapChangeListener<K, V> l) {
@@ -64,8 +74,14 @@ public final class VMapChangeSupport<K, V> implements VMapObservable<K, V> {
 
     public void fireEvent(VMapChangeEvent<K, V> evt) {
         List<VMapChangeListener<K, V>> toNotify = new ArrayList<>(listeners);
-        Throwable failure = null;
-        for (VMapChangeListener<K, V> l : toNotify) {
+        Throwable failure = preparers.isEmpty() ? null : notify(new ArrayList<>(preparers), evt, null);
+        failure = notify(toNotify, evt, failure);
+        if (failure instanceof RuntimeException) throw (RuntimeException) failure;
+        if (failure instanceof Error) throw (Error) failure;
+    }
+
+    private Throwable notify(List<VMapChangeListener<K, V>> callbacks, VMapChangeEvent<K, V> evt, Throwable failure) {
+        for (VMapChangeListener<K, V> l : callbacks) {
             try {
                 l.onChange(evt);
             } catch (RuntimeException | Error ex) {
@@ -73,11 +89,10 @@ public final class VMapChangeSupport<K, V> implements VMapObservable<K, V> {
                 else if (failure != ex) failure.addSuppressed(ex);
             }
         }
-        if (failure instanceof RuntimeException) throw (RuntimeException) failure;
-        if (failure instanceof Error) throw (Error) failure;
+        return failure;
     }
 
     public boolean hasListeners() {
-        return !listeners.isEmpty();
+        return !listeners.isEmpty() || !preparers.isEmpty();
     }
 }

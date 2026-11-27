@@ -46,6 +46,7 @@ final class VSetImpl<E> extends AbstractSet<E> implements VSet<E> {
     private final int upper;
     private final LinkedHashMap<E, E> values;
     private final List<Consumer<? super VSetChangeEvent<E>>> listeners = new ArrayList<>();
+    private List<Consumer<? super VSetChangeEvent<E>>> preparers = Collections.emptyList();
     private VSetImpl<E> view;
     private int version;
 
@@ -73,11 +74,21 @@ final class VSetImpl<E> extends AbstractSet<E> implements VSet<E> {
     }
 
     @Override public Subscription addChangeListener(Consumer<? super VSetChangeEvent<E>> listener) {
+        return subscribe(listeners, listener);
+    }
+
+    Subscription observePreparation(Consumer<? super VSetChangeEvent<E>> listener) {
+        if (preparers.isEmpty()) preparers = new ArrayList<>();
+        return subscribe(preparers, listener);
+    }
+
+    private Subscription subscribe(List<Consumer<? super VSetChangeEvent<E>>> registrations,
+                                   Consumer<? super VSetChangeEvent<E>> listener) {
         Objects.requireNonNull(listener);
         // Each subscription has an independent identity, even for repeated registrations.
         Consumer<VSetChangeEvent<E>> subscription = listener::accept;
-        listeners.add(subscription);
-        return () -> listeners.remove(subscription);
+        registrations.add(subscription);
+        return () -> registrations.remove(subscription);
     }
 
     @Override public boolean contains(Object value) { return values.containsKey(value); }
@@ -166,16 +177,29 @@ final class VSetImpl<E> extends AbstractSet<E> implements VSet<E> {
         return true;
     }
 
-    private boolean observed() { return !listeners.isEmpty() || view != null && !view.listeners.isEmpty(); }
+    private boolean observed() { return hasObservers() || view != null && view.hasObservers(); }
+
+    private boolean hasObservers() { return !listeners.isEmpty() || !preparers.isEmpty(); }
 
     private void changed(Set<E> added, Set<E> removed) {
-        List<Consumer<? super VSetChangeEvent<E>>> mutableListeners = listeners.isEmpty() ? Collections.emptyList() : new ArrayList<>(listeners);
-        List<Consumer<? super VSetChangeEvent<E>>> viewListeners =
-                view == null || view.listeners.isEmpty() ? Collections.emptyList() : new ArrayList<>(view.listeners);
-        Throwable failure = mutableListeners.isEmpty() ? null : notify(mutableListeners, new VSetChangeEvent<>(this, added, removed), null);
-        if (!viewListeners.isEmpty()) failure = notify(viewListeners, new VSetChangeEvent<>(view, added, removed), failure);
+        List<Consumer<? super VSetChangeEvent<E>>> mutableListeners = snapshot(listeners);
+        List<Consumer<? super VSetChangeEvent<E>>> mutablePreparers = snapshot(preparers);
+        List<Consumer<? super VSetChangeEvent<E>>> viewListeners = view == null ? Collections.emptyList() : snapshot(view.listeners);
+        List<Consumer<? super VSetChangeEvent<E>>> viewPreparers = view == null ? Collections.emptyList() : snapshot(view.preparers);
+        VSetChangeEvent<E> mutableEvent = mutableListeners.isEmpty() && mutablePreparers.isEmpty()
+                ? null : new VSetChangeEvent<>(this, added, removed);
+        VSetChangeEvent<E> viewEvent = viewListeners.isEmpty() && viewPreparers.isEmpty()
+                ? null : new VSetChangeEvent<>(view, added, removed);
+        Throwable failure = notify(mutablePreparers, mutableEvent, null);
+        failure = notify(viewPreparers, viewEvent, failure);
+        failure = notify(mutableListeners, mutableEvent, failure);
+        failure = notify(viewListeners, viewEvent, failure);
         if (failure instanceof Error) throw (Error) failure;
         if (failure != null) throw (RuntimeException) failure;
+    }
+
+    private List<Consumer<? super VSetChangeEvent<E>>> snapshot(List<Consumer<? super VSetChangeEvent<E>>> callbacks) {
+        return callbacks.isEmpty() ? Collections.emptyList() : new ArrayList<>(callbacks);
     }
 
     private Throwable notify(List<Consumer<? super VSetChangeEvent<E>>> callbacks, VSetChangeEvent<E> event, Throwable failure) {
