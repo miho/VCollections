@@ -67,6 +67,10 @@ license {
     exclude '**/*.svg'
 }
 
+tasks.withType(Jar).configureEach {
+    from('LICENSE.txt') { into 'META-INF' }
+}
+
 jar {
     manifest {
         attributes('Automatic-Module-Name': 'eu.mihosoft.vcollections')
