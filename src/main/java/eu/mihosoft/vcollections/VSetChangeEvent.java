@@ -34,6 +34,7 @@
  */
 package eu.mihosoft.vcollections;
 
+import java.util.Objects;
 import java.util.Set;
 
 /** Immutable membership delta. Additions and removals are disjoint snapshots. */
@@ -49,6 +50,21 @@ public final class VSetChangeEvent<E> {
     }
 
     public VSet<E> source() { return source; }
+
+    /**
+     * Forwards this change through a wrapper or view without copying its immutable snapshots.
+     * No listeners are notified.
+     *
+     * @param source the set exposed to the receiving listener
+     * @return this event if the source is unchanged, otherwise an event with the same delta
+     * @throws NullPointerException if source is null
+     * @since 0.3.8
+     */
+    public VSetChangeEvent<E> withSource(VSet<E> source) {
+        Objects.requireNonNull(source, "source");
+        return this.source == source ? this : new VSetChangeEvent<>(source, added, removed);
+    }
+
     public Set<E> added() { return added; }
     public Set<E> removed() { return removed; }
 }

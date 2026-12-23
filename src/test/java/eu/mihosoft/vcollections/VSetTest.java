@@ -40,6 +40,30 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class VSetTest {
+    @Test public void forwardingChangesOnlyTheSourceAndPreservesImmutableSnapshots() {
+        VSet<String> set = VSet.newInstance();
+        VSet<String> view = set.asUnmodifiable();
+        set.add("old");
+        List<VSetChangeEvent<String>> changes = new ArrayList<>();
+        set.addChangeListener(changes::add);
+        set.replaceContents(Collections.singleton("new"));
+        VSetChangeEvent<String> event = changes.get(0);
+        VSetChangeEvent<String> forwarded = event.withSource(view);
+        assertSame(set, event.source());
+        assertSame(event, event.withSource(set));
+        assertSame(view, forwarded.source());
+        assertSame(event.added(), forwarded.added());
+        assertSame(event.removed(), forwarded.removed());
+        assertThrows(NullPointerException.class, () -> event.withSource(null));
+        assertThrows(UnsupportedOperationException.class, () -> forwarded.source().clear());
+        assertThrows(UnsupportedOperationException.class, () -> forwarded.added().clear());
+        assertThrows(UnsupportedOperationException.class, () -> forwarded.removed().clear());
+        assertEquals(1, changes.size());
+        set.clear();
+        assertEquals(Collections.singleton("new"), forwarded.added());
+        assertEquals(Collections.singleton("old"), forwarded.removed());
+    }
+
     @Test public void eventsUseStoredMembersAndBothViewSources() {
         VSet<String> set = VSet.newInstance();
         String stored = new String("a");
