@@ -14,7 +14,7 @@ this repository. The version is `publication.version` in
 
 VMF's runtime depends on VCollections. A VMF release can only depend on a
 released VCollections version: release VCollections first, then update the
-dependency in VMF (`runtime/build.gradle`).
+dependency in VMF (`targets/java/runtime/build.gradle`).
 
 The Sonatype namespace is `eu.mihosoft`. It belongs to an organization that also
 publishes VMF, VMF-Text and other projects, and the Central Portal enforces
@@ -72,7 +72,7 @@ repositories {
 }
 
 dependencies {
-    implementation 'eu.mihosoft.vcollections:vcollections:0.3.8-SNAPSHOT'
+    implementation 'eu.mihosoft.vcollections:vcollections:0.3.9-SNAPSHOT'
 }
 ```
 

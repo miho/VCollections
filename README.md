@@ -15,6 +15,7 @@ Lightweight observable collections (used by VMF and [VRL](http://vrl-studio.miho
 
 - Observable lists and maps, including mapped views.
 - Observable sets with membership-based changes and live read-only views (since `0.3.7`).
+- `VSetChangeEvent.withSource(view)` forwards a set change through a wrapper while preserving the original immutable membership snapshots (since `0.3.8`).
 
 ```java
 VSet<String> tags = VSet.newInstance();
@@ -30,7 +31,7 @@ VCollections is available on Maven Central:
 
 ```groovy
 dependencies {
-    implementation 'eu.mihosoft.vcollections:vcollections:0.3.7'
+    implementation 'eu.mihosoft.vcollections:vcollections:0.3.8'
 }
 ```
 
@@ -38,13 +39,13 @@ dependencies {
 <dependency>
     <groupId>eu.mihosoft.vcollections</groupId>
     <artifactId>vcollections</artifactId>
-    <version>0.3.7</version>
+    <version>0.3.8</version>
 </dependency>
 ```
 
 ### Snapshots
 
-Between releases, `main` is published as `-SNAPSHOT` (e.g. `0.3.8-SNAPSHOT`) to the Maven Central snapshot repository:
+Between releases, `main` is published as `-SNAPSHOT` (e.g. `0.3.9-SNAPSHOT`) to the Maven Central snapshot repository:
 
 ```groovy
 repositories {
